@@ -1,0 +1,19 @@
+{
+  "name": "motogp-dice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "build": "node scripts/build.mjs",
+    "art": "node scripts/art.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/press-start-2p": "5.3.1",
+    "jsqr": "1.4.0",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0",
+    "qrcode": "1.5.4"
+  }
+}

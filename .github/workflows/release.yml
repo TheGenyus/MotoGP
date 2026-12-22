@@ -1,0 +1,87 @@
+name: Test and publish Roll & Race
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roll-and-race-${{ github.ref }}
+  queue: max
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - run: npm run smoke
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Check public version behind QR
+        run: |
+          for attempt in {1..15}; do
+            if curl -fsSL "https://thegenyus.github.io/MotoGP/version.json?run=$GITHUB_RUN_ID" | jq -e --arg sha "$GITHUB_SHA" '.revision == $sha'; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
+  release:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: github-pages
+          path: published
+      - name: Package the exact Pages files
+        run: |
+          mkdir site
+          tar -xf published/artifact.tar -C site
+          cd site && zip -qr ../roll-and-race-web.zip .
+      - name: Publish latest successful version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="web-$GITHUB_RUN_ID"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" roll-and-race-web.zip docs/installer.png \
+              --target "$GITHUB_SHA" --latest --title "Roll & Race · ${GITHUB_SHA:0:7}" \
+              --notes "Jouer et installer sur iPhone ou Android : https://thegenyus.github.io/MotoGP/"
+          fi

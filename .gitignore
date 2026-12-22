@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+node_modules/
+dist/
+.work/
+*.log
+.DS_Store
