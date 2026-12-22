@@ -21,6 +21,7 @@ import {
   modes,
 } from './engine.js'
 import { paint } from './art.js'
+import { fieldPositions, moveDots, presentTurn } from './motion.js'
 
 const $ = (q) => document.querySelector(q)
 const root = $('#game'),
@@ -159,11 +160,8 @@ function map() {
     .reverse()
     .sort((a, b) => Number(a.id === s.id) - Number(b.id === s.id))
     .map((f) => {
-      // Exaggerate small gaps for legibility while keeping the running order.
-      const gap = (field[0].pace - f.pace) / 3000 + field.indexOf(f) * 0.009
-      const distance = (((r.tick / 6 - gap) % 1) + 1) % 1
       const self = f.id === s.id
-      return `<circle data-dist="${distance}" r="${self ? 6 : 3.3}" fill="${self ? '#ffde4f' : colors[byId(s, f.id).color]}" stroke="${self ? '#fff' : '#100f25'}" stroke-width="1.5"><title>P${pos(f.id)} · ${name(f.id)}</title></circle>`
+      return `<circle data-id="${f.id}" r="${self ? 6 : 3.3}" fill="${self ? '#ffde4f' : colors[byId(s, f.id).color]}" stroke="${self ? '#fff' : '#100f25'}" stroke-width="1.5"><title>P${pos(f.id)} · ${name(f.id)}</title></circle>`
     })
     .join('')
   const [x, y] = track(s).points.split(' ')[0].split(',')
@@ -173,14 +171,9 @@ function map() {
     <path d="M${x},${y}v-12h9v6h-9" stroke="#fff" fill="#fff"/>${markers}</svg>`
 }
 function placeDots() {
-  const path = $('.map path')
-  if (!path) return
-  const len = path.getTotalLength()
-  document.querySelectorAll('.map circle').forEach((el) => {
-    const p = path.getPointAtLength(len * Number(el.dataset.dist))
-    el.setAttribute('cx', p.x)
-    el.setAttribute('cy', p.y)
-  })
+  if (s?.phase !== 'race') return
+  const positions = fieldPositions(s.race)
+  moveDots($('.map'), positions, positions)(1)
 }
 function top() {
   return `<header class="top">${button('home', '◀ Menu', 'small')}<b>${track(s).name} <em>${pad(s.round + 1)}/22</em></b>${button('sound', sound ? 'Son +' : 'Son −', 'small')}</header>`
@@ -199,7 +192,7 @@ function table(rows, limit = false) {
         )
           return ''
         const r = byId(s, id)
-        return `<div class="line ${id === s.id ? 'self' : ''}"><b>${pad(i + 1)}</b><i style="background:${colors[r.color]}"></i><span>${esc(r.name)}</span><strong>${val}</strong></div>`
+        return `<div data-id="${id}" class="line ${id === s.id ? 'self' : ''}"><b>${pad(i + 1)}</b><i style="background:${colors[r.color]}"></i><span>${esc(r.name)}</span><strong>${val}</strong></div>`
       })
       .join('') +
     '</div>'
@@ -308,13 +301,18 @@ function season() {
   <p>${byId(s, s.offer).team} propose un échange de guidon avec ${name(s.offer)}, ton rival de ${s.year + 1}.</p>
   ${button('season-1', 'Accepter le contrat', 'primary')}${button('season-0', 'Rester chez ' + me().team)}</div>`
 }
-// Rendering runs independently from simulation. Only a deliberate throw advances a sector.
+// The bike keeps riding while the field waits for the next manual throw.
+const sectorDuration = 1350
+const pitDuration = 1100
 function animate(color) {
   clearInterval(animation)
   const screen = $('canvas')
   if (!screen) return
   const draw = () => {
-    const progress = Math.min(1, (performance.now() - eventStart) / 1100)
+    const progress = Math.min(
+      1,
+      (performance.now() - eventStart) / (effect === 'pit' ? pitDuration : sectorDuration),
+    )
     if (progress >= 1 || reduced.matches) effect = ''
     paint(screen, color, frame++, s?.race?.wet, effect, progress)
   }
@@ -324,9 +322,42 @@ function animate(color) {
       if (!document.hidden) draw()
     }, 60)
 }
-function playEvent(kind) {
+function readyForInput() {
+  rolling = false
+  root.inert = false
+  effect = ''
+  render()
+  $('[data-act="roll"]')?.focus({ preventScroll: true })
+}
+function showTurn(before, kind, label) {
+  if (reduced.matches) return readyForInput()
+  // Persist the resolved turn before drawing so a reload cannot replay a roll.
+  save()
+  rolling = true
+  root.inert = true
   effect = kind
   eventStart = performance.now()
+  const screen = $('.race')
+  const hint = screen.querySelector('.hint')
+  if (hint)
+    hint.textContent =
+      kind === 'pit'
+        ? 'Changement de pneus · ' + pitTime
+        : 'Secteur ' + (((s.race.tick - 1) % 6) + 1) + '/6 · ' + modes[s.race.mode]
+  const row = screen.querySelector('.feed')
+  const result = kind === 'pit' ? '<span aria-hidden="true">⚙</span>' : dice(raceMe().roll)
+  row.innerHTML = result + '<strong>' + esc(s.race.news) + '</strong>'
+  presentTurn({
+    screen,
+    before,
+    after: fieldPositions(s.race),
+    tower: tower(true),
+    playerId: s.id,
+    label,
+    duration: kind === 'pit' ? pitDuration : sectorDuration,
+    reduced,
+    done: readyForInput,
+  })
 }
 function throwDie() {
   if (rolling || !['Q1', 'Q2', 'race'].includes(s.phase)) return
@@ -339,9 +370,12 @@ function throwDie() {
   btn.setAttribute('aria-label', 'Lancer en cours')
   const reveal = () => {
     if (racing) {
+      const before = fieldPositions(s.race)
       rollSector(s)
       const f = raceMe()
-      playEvent(
+      beep(190 + f.roll * 70)
+      return showTurn(
+        before,
         f.roll === 1
           ? 'slide'
           : s.race.delta > 0
@@ -351,16 +385,12 @@ function throwDie() {
               : f.roll >= 4
                 ? 'boost'
                 : 'bank',
+        s.race.tick === s.race.total ? 'Arrivée' : 'En course…',
       )
-      beep(190 + f.roll * 70)
-    } else {
-      timedRun(s, s.q.mode ?? 1)
-      beep(190 + s.q.last.roll * 70)
     }
-    rolling = false
-    root.inert = false
-    render()
-    $('[data-act="roll"]')?.focus({ preventScroll: true })
+    timedRun(s, s.q.mode ?? 1)
+    beep(190 + s.q.last.roll * 70)
+    readyForInput()
   }
   if (reduced.matches) reveal()
   else setTimeout(reveal, 540)
@@ -387,7 +417,9 @@ function creation(existing) {
   root.innerHTML = create(existing)
   preview()
 }
-reduced.addEventListener('change', () => ($('#new') ? preview() : render()))
+reduced.addEventListener('change', () => {
+  if (!rolling) $('#new') ? preview() : render()
+})
 document.addEventListener('click', (e) => {
   const target = e.target.closest('[data-act]')
   if (!target || rolling) return
@@ -457,7 +489,11 @@ document.addEventListener('click', (e) => {
     else startRace(s)
   }
   if (a === 'finish') finishAfterRetirement(s)
-  if (a === 'stay') choose(s, 0)
+  if (a === 'stay') {
+    const before = fieldPositions(s.race)
+    choose(s, 0)
+    return showTurn(before, 'bank', 'En piste')
+  }
   if (a === 'pit' && canPit(s))
     return dialog(
       'Arrêt aux stands',
@@ -467,7 +503,8 @@ document.addEventListener('click', (e) => {
     )
   if (a === 'service') {
     panel.close()
-    if (pitStop(s)) playEvent('pit')
+    const before = fieldPositions(s.race)
+    if (pitStop(s)) return showTurn(before, 'pit', 'Aux stands')
   }
   if (a === 'field')
     return dialog(

@@ -58,14 +58,31 @@ try {
   await page.waitForTimeout(300)
   assert.notEqual(await frame(), start, 'rider animation stopped at the start')
   await click('pace-0')
+  const marker = () =>
+    page
+      .locator('.map circle[data-id="1"]')
+      .evaluate((dot) => [dot.getAttribute('cx'), dot.getAttribute('cy')])
+  const gridPosition = await marker()
   await page.waitForTimeout(3350)
   assert.equal((await state()).race.tick, 0)
+  assert.deepEqual(await marker(), gridPosition)
   await click('roll')
   await page.locator('.cube').waitFor()
   await page.evaluate(() => document.querySelector('[data-act="roll"]').click())
   await page.waitForTimeout(170)
   await page.screenshot({ path: '.work/dice.png' })
+  await page.waitForSelector('.race[data-motion="running"]')
+  await page.waitForTimeout(400)
+  const midSector = await marker()
+  assert.notDeepEqual(midSector, gridPosition)
+  assert.ok(await page.locator('#game').evaluate((el) => el.inert))
+  await page.evaluate(() => document.querySelector('[data-act="roll"]').click())
+  await shot('in-motion')
   await page.waitForFunction(() => !document.querySelector('#game').inert)
+  const settled = await marker()
+  assert.notDeepEqual(settled, midSector)
+  await page.waitForTimeout(300)
+  assert.deepEqual(await marker(), settled)
   assert.equal((await state()).race.tick, 1)
   await click('pit')
   await click('close')
@@ -75,6 +92,7 @@ try {
   await click('service')
   await page.waitForTimeout(440)
   await shot('stop')
+  await page.waitForFunction(() => !document.querySelector('#game').inert)
   const saved = await state()
   assert.equal(saved.race.tick, 1)
   assert.equal(mine(saved).wear, 0)
@@ -119,7 +137,7 @@ try {
   await click('close')
   assert.deepEqual(errors, [])
   console.log(
-    'Mobile layouts, manual throws, animation, pit stop, offline reload, two careers and a full weekend passed.',
+    'Phone layouts, sector motion, double taps, pit stop, offline reload, two careers and a full weekend passed.',
   )
 } finally {
   await browser.close()

@@ -8,6 +8,7 @@ const files = [
   'data.js',
   'engine.js',
   'art.js',
+  'motion.js',
   'app.webmanifest',
   'arcade.woff2',
   'font-license.txt',

@@ -35,7 +35,8 @@ A double victory pays 37 points. Retirements score zero. Equal championship scor
 
 - Tap **Lancer le dé** for each qualifying attempt and race sector. One tap rolls an independent d6 for each active rider. A Sprint takes 42 throws and a GP takes 90, with six sectors per lap. The rider keeps moving between throws. Race progress waits for input.
 - Choose a pace before any throw. It stays selected until changed. NPCs sample a pace each sector. Weather changes ask whether to stay out or visit the pits. After a retirement, **Voir l’arrivée** simulates the remaining field to the finish.
-- The die tumbles before the result appears. Brief animations show passes, lost places, slides, acceleration and stops. Reduced motion skips the animation delay.
+- The die tumbles for 0.54 seconds. The field then moves along the circuit for 1.35 seconds while the timing tower slides riders into position and updates their gaps. The field slows to a stop before the next throw. The bike animation keeps running while you decide. A pit stop takes 1.1 seconds to show and uses no throw.
+- A resolved sector saves before its animation starts. Reloading during the movement restores the new order. Reduced motion skips the presentation delay and keeps each throw manual.
 - The table gives base gains in hundredths of a simulated second. Larger values move the rider forward relative to rivals. Everyone moves from the same pre-roll order. Skill, traffic, variation, weather and tyre wear modify the result.
 
 | Pace | 1 | 2 | 3 | 4 | 5 | 6 | Wear per roll |
