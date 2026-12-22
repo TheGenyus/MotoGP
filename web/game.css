@@ -532,6 +532,12 @@ button:disabled {
 .control button.small {
   padding: 6px 3px;
 }
+dialog a {
+  color:var(--mint);
+  display:block;
+  padding:12px 0;
+  font-weight:bold;
+}
 dialog {
   background: var(--ink);
   border: 2px solid #8175a6;

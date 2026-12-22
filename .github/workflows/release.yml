@@ -27,13 +27,41 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run smoke
+      - run: npm run mobile
+      - name: Verify the offline game and Android publisher
+        run: |
+          apk=mobile/release/roll-and-race.apk
+          for file in index.html font-license.txt; do
+            unzip -p "$apk" "assets/$file" | cmp - ".work/mobile/$file"
+          done
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/signer.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: ebfb88e48871a275254f1251d35aea18ab13c82aa744079e35d34a84363ec61c' "$RUNNER_TEMP/signer.txt"
       - uses: actions/upload-pages-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
-  deploy:
+  iphone:
     needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: bash scripts/ios.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: iphone-unsigned
+          path: mobile/release/roll-and-race-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: [build, iphone]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -58,7 +86,7 @@ jobs:
           exit 1
 
   release:
-    needs: deploy
+    needs: [deploy, iphone]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -70,6 +98,10 @@ jobs:
         with:
           name: github-pages
           path: published
+      - uses: actions/download-artifact@v5
+        with:
+          name: iphone-unsigned
+          path: mobile/release
       - name: Package the exact Pages files
         run: |
           mkdir site
@@ -81,7 +113,8 @@ jobs:
         run: |
           tag="web-$GITHUB_RUN_ID"
           if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" roll-and-race-web.zip docs/installer.png \
+            gh release create "$tag" roll-and-race-web.zip docs/installer.png docs/android.png \
+              mobile/release/roll-and-race.apk mobile/release/roll-and-race-unsigned.ipa \
               --target "$GITHUB_SHA" --latest --title "Roll & Race · ${GITHUB_SHA:0:7}" \
-              --notes "Jouer et installer sur iPhone ou Android : https://thegenyus.github.io/MotoGP/"
+              --notes "Android · APK signé. iPhone · IPA non signé à provisionner avant installation. Jeu en ligne sur https://thegenyus.github.io/MotoGP/"
           fi

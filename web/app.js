@@ -25,6 +25,7 @@ import { paint } from './art.js'
 const $ = (q) => document.querySelector(q)
 const root = $('#game'),
   panel = $('#panel')
+const bundled = document.documentElement.hasAttribute('data-bundled')
 const esc = (v) =>
   String(v)
     .replaceAll('&', '&amp;')
@@ -102,7 +103,7 @@ function home() {
     <h1>En piste !</h1>
     ${slots.includes(null) ? button('create', '<span>Nouvelle carrière</span> ▶', 'primary go') : '<p>Six carrières enregistrées.</p>'}
     ${saves ? '<div class="eyebrow">REPRENDRE</div>' + saves : '<p>22 circuits · 22 pilotes · 1 titre</p>'}
-    <div class="row">${button('help', 'Comment jouer ?', 'small')}${button('install', 'Installer', 'small')}</div>
+    <div class="row">${button('help', 'Comment jouer ?', 'small')}${bundled ? '' : button('install', 'Télécharger', 'small')}</div>
     <small>Jeu indépendant · Sauvegardes sur cet appareil</small>
     </section></div>`
 }
@@ -432,8 +433,11 @@ document.addEventListener('click', (e) => {
     )
   if (a === 'install')
     return dialog(
-      'Installer',
-      `<p>iPhone · Ouvre le jeu en ligne dans Safari, touche Partager puis Sur l’écran d’accueil et Ajouter.</p><p>Android · Dans Chrome, ouvre le menu ⋮ puis Ajouter à l’écran d’accueil et Installer.</p><p>Installe le jeu avant de créer ta carrière. Les fichiers restent dans le stockage de cette installation.</p>`,
+      'Télécharger',
+      `<p><a href="https://github.com/TheGenyus/MotoGP/releases/latest/download/roll-and-race.apk">Android · Télécharger l’APK signé</a></p>
+      <p><a href="https://github.com/TheGenyus/MotoGP/releases/latest/download/roll-and-race-unsigned.ipa">iPhone · Télécharger l’IPA non signé</a></p>
+      <p>L’IPA nécessite une signature et un profil Apple avant installation. Pour jouer tout de suite sur iPhone, utilise Safari puis Partager et Sur l’écran d’accueil.</p>
+      <p>Les sauvegardes du navigateur et des applications sont séparées.</p>`,
     )
   if (a === 'qualify') qualify(s)
   if (a === 'pace') {
@@ -517,6 +521,7 @@ document.addEventListener('click', (e) => {
 })
 render()
 if (
+  !bundled &&
   'serviceWorker' in navigator &&
   (location.hostname !== '127.0.0.1' || location.pathname.startsWith('/MotoGP/'))
 ) {

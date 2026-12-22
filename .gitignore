@@ -4,6 +4,11 @@
 *.jks
 *.keystore
 *.p12
+.signing/
+*.ipa
+*.idsig
+*.apk
+!mobile/release/roll-and-race.apk
 *.mobileprovision
 node_modules/
 dist/

@@ -6,11 +6,15 @@
     "start": "node scripts/serve.mjs",
     "test": "node --test",
     "build": "node scripts/build.mjs",
+    "mobile": "node scripts/mobile.mjs",
+    "android:key": "node scripts/android-key.mjs",
+    "android": "node --env-file=.env scripts/android.mjs",
     "art": "node scripts/art.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "@fontsource/press-start-2p": "5.3.1",
+    "esbuild": "0.28.2",
     "jsqr": "1.4.0",
     "playwright-core": "1.66.1",
     "pngjs": "7.0.0",

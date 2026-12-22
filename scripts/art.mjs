@@ -9,6 +9,15 @@ await QRCode.toFile('docs/installer.png', 'https://thegenyus.github.io/MotoGP/',
   margin: 4,
   scale: 16,
 })
+await QRCode.toFile(
+  'docs/android.png',
+  'https://github.com/TheGenyus/MotoGP/releases/latest/download/roll-and-race.apk',
+  {
+    errorCorrectionLevel: 'Q',
+    margin: 4,
+    scale: 12,
+  },
+)
 
 // Slanted starting lights against a race-red tile.
 for (const size of [180, 192, 512]) {

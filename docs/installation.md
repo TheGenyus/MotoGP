@@ -1,8 +1,17 @@
 # Installation et publication
 
-## Un seul QR pour les deux téléphones
+## Fichiers à télécharger
 
-Le QR renvoie à [la page du jeu](https://thegenyus.github.io/MotoGP/). Il fonctionnera après la première publication réussie sur GitHub Pages à cette adresse. Le lien suppose le dépôt TheGenyus/MotoGP et le domaine Pages par défaut. Toute personne connaissant le lien pourra jouer. Le lien peut être partagé et la page peut être indexée.
+- **Android** · [Télécharger l’APK signé](https://github.com/TheGenyus/MotoGP/releases/latest/download/roll-and-race.apk). Ouvrir le fichier sur le téléphone. Si Android le demande, autoriser temporairement l’installation pour la source utilisée, puis retirer cette autorisation. Android 8 ou plus récent et un composant Android System WebView à jour sont nécessaires. Pour une mise à jour, installer le nouvel APK par-dessus l’ancien afin de conserver les sauvegardes. [Guide Android](https://developer.android.com/distribute/marketing-tools/alternative-distribution).
+- **iPhone** · [Télécharger l’IPA non signé](https://github.com/TheGenyus/MotoGP/releases/latest/download/roll-and-race-unsigned.ipa). Il contient le jeu compilé pour iPhone sous iOS 16 ou plus récent. La signature et le profil de provisionnement Apple restent nécessaires avant installation. Un compte Apple gratuit permet des essais personnels via Xcode sur Mac avec renouvellement après sept jours. [Guide Apple](https://developer.apple.com/help/account/basics/about-your-developer-account).
+
+![Téléchargement direct de l’APK Android](android.png)
+
+Les deux fichiers embarquent le jeu complet. Aucune connexion au PC ni serveur local à lancer. Les sauvegardes du navigateur restent séparées de celles de l’application installée.
+
+## Version web sur les deux téléphones
+
+Le QR renvoie à [la page du jeu](https://thegenyus.github.io/MotoGP/). GitHub Pages héberge cette version en ligne. Le bouton « Télécharger » donne accès aux deux fichiers. Le lien suppose le dépôt TheGenyus/MotoGP et le domaine Pages par défaut. Toute personne connaissant le lien pourra jouer. Le lien peut être partagé et la page peut être indexée.
 
 ![QR d’installation](installer.png)
 
@@ -23,14 +32,16 @@ Une nouvelle version se télécharge en arrière-plan à l’ouverture en ligne.
 
 ## À chaque push
 
-Le [workflow](../.github/workflows/release.yml) exécute les tests, construit le jeu, joue un week-end dans Chrome et déploie le dossier public. Il vérifie ensuite la révision sur le site et crée une [release GitHub](https://github.com/TheGenyus/MotoGP/releases/latest) avec une archive web et le QR. Les pull requests exécutent les tests sans publication. Un commit local reste local. Un push contenant plusieurs commits publie la dernière révision du lot.
+Le [workflow](../.github/workflows/release.yml) exécute les tests, construit le jeu, joue un week-end dans Chrome et déploie le dossier public. Il vérifie ensuite la révision sur le site et crée une [release GitHub](https://github.com/TheGenyus/MotoGP/releases/latest) avec les deux fichiers mobiles, une archive web et les deux QR. Les pull requests exécutent les tests sans publication. Un commit local reste local. Un push contenant plusieurs commits publie la dernière révision du lot.
 
 En cas d’échec, consulter l’étape concernée. Si seule la release échoue après le déploiement, le site peut déjà afficher le nouveau jeu. Vérifier la révision du site et de la release avant de relancer. Utiliser une nouvelle exécution sur la version actuelle de `main` pour republier après correction des réglages. Pour revenir en arrière, publier une révision corrective approuvée qui conserve la compatibilité des sauvegardes.
 
-## Ensuite, Android natif
+## Fabrication des fichiers
 
-L’archive web ne s’installe pas comme un APK. Le prochain lot prévoit un conteneur Android, l’import des sauvegardes, un identifiant d’application permanent, une clé de signature sauvegardée hors du dépôt et un numéro de version croissant. Les secrets de signature iront dans les secrets GitHub Actions et les fichiers locaux ignorés par Git. Vérifier une mise à jour sur un appareil déjà équipé avant diffusion. Voir [distribution Android](https://developer.android.com/distribute/marketing-tools/alternative-distribution) et [conditions de mise à jour](https://developer.android.com/google/play/app-updates).
+Le code JavaScript reste commun. `npm run mobile` regroupe le jeu, ses styles et sa police dans un document autonome. Les deux applications l’affichent dans un composant intégré, sans ouvrir de navigateur externe.
 
-Chaque release pourra alors inclure `roll-and-race.apk`. Un bouton Android dans la page existante pourra utiliser [le lien permanent vers le dernier APK](https://github.com/TheGenyus/MotoGP/releases/latest/download/roll-and-race.apk) une fois cet artefact disponible publiquement. Un dépôt privé limite l’accès à ses releases. Prévoir un hébergement public séparé dans ce cas. Le QR restera identique. Voir [liens vers les releases](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases).
+**Android** · Exécuter `npm run android` à la racine avec le JDK 17, le SDK Android 35 et les outils de compilation 35.0.0. La version dérive du nombre de secondes depuis début 2025. Vérifier sa progression et inclure uniquement l’APK signé de `mobile/release` dans le commit. La commande `npm run android:key` sert uniquement à initialiser une nouvelle identité. Conserver une copie privée de `.signing/roll-and-race.p12` et de `.env`. Une nouvelle clé empêche la mise à jour des installations existantes. [Règles de mise à jour](https://developer.android.com/google/play/app-updates).
 
-Sur iPhone, conserver l’application web. Une éventuelle version native passerait par une distribution Apple distincte, par exemple [TestFlight](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/) pour des builds bêta de 90 jours avec invitation et examen possible des tests externes.
+**iPhone** · GitHub Actions compare les ressources de l’APK avec la compilation du code source et contrôle le certificat Android. Une machine macOS temporaire en lecture seule sur le dépôt exécute ensuite `bash scripts/ios.sh` avec le SDK iPhoneOS de Xcode pour créer l’IPA. Aucun identifiant Apple ni clé privée de signature ne lui est transmis. Seule l’étape de publication Linux dispose du droit de créer la release. Les fichiers publiés et les journaux sont publics. Aucun envoi vers les boutiques.
+
+Le runner macOS standard est [gratuit pour un dépôt public](https://docs.github.com/en/actions/concepts/billing-and-usage). Revoir les tarifs en cas de passage à un dépôt privé ou à une machine de plus grande capacité.
