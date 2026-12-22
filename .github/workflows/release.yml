@@ -44,7 +44,7 @@ jobs:
   iphone:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 10
     permissions:
       contents: read
@@ -61,7 +61,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    needs: [build, iphone]
+    needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -86,7 +86,7 @@ jobs:
           exit 1
 
   release:
-    needs: [deploy, iphone]
+    needs: deploy
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -98,10 +98,6 @@ jobs:
         with:
           name: github-pages
           path: published
-      - uses: actions/download-artifact@v5
-        with:
-          name: iphone-unsigned
-          path: mobile/release
       - name: Package the exact Pages files
         run: |
           mkdir site
@@ -114,7 +110,21 @@ jobs:
           tag="web-$GITHUB_RUN_ID"
           if ! gh release view "$tag" > /dev/null 2>&1; then
             gh release create "$tag" roll-and-race-web.zip docs/installer.png docs/android.png \
-              mobile/release/roll-and-race.apk mobile/release/roll-and-race-unsigned.ipa \
+              mobile/release/roll-and-race.apk \
               --target "$GITHUB_SHA" --latest --title "Roll & Race · ${GITHUB_SHA:0:7}" \
-              --notes "Android · APK signé. iPhone · IPA non signé à provisionner avant installation. Jeu en ligne sur https://thegenyus.github.io/MotoGP/"
+              --notes "Android · APK signé. Le fichier iPhone est ajouté après compilation et nécessite une signature Apple. Jeu en ligne sur https://thegenyus.github.io/MotoGP/"
           fi
+
+  publish-iphone:
+    needs: [iphone, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: iphone-unsigned
+      - name: Attach the unsigned iPhone archive to this run's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "web-$GITHUB_RUN_ID" roll-and-race-unsigned.ipa --repo "$GITHUB_REPOSITORY" --clobber
